@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 순번·인원·공휴일 설정: 누구나 읽고, 관리자만 수정
+    match /config/main {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.token.email in ['관리자이메일@gmail.com'];
+    }
+
+    // 기자들이 표에서 직접 등록하는 당직 교환
+    match /ov/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['d','r','n','o','pair','by','at'])
+        && request.resource.data.d is string && request.resource.data.d.size() == 10
+        && request.resource.data.r in ['w','h','e']
+        && request.resource.data.n is string && request.resource.data.n.size() <= 20
+        && id == request.resource.data.d + '-' + request.resource.data.r;
+      allow delete: if true;
+    }
+  }
+}
