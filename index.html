@@ -518,10 +518,15 @@ function mySwaps() {
     rows.push(`<div><span>${fmtM(o.d)} ⇄ ${fmtM(pd)} ${RL[o.r]} (${esc(o.by)}님이 등록)</span>${o.by === me ? `<button data-cancel="${esc(o.d + "-" + o.r)}">되돌리기</button>` : ""}</div>`); }
   return rows.length ? `<div class="myswaps"><b>내가 바꾼 당직</b>${rows.join("")}</div>` : "";
 }
+// 두 칸을 한 번에 저장/삭제 (Firestore는 batch로 묶어 한쪽만 바뀐 상태가 보이지 않게)
+async function dbMulti(ops) {
+  if (db.batch) { const bt = db.batch(); for (const [t, id, v] of ops) t === "set" ? bt.set(db.doc("ov/" + id), v) : bt.delete(db.doc("ov/" + id)); return bt.commit(); }
+  for (const [t, id, v] of ops) t === "set" ? await db.doc("ov/" + id).set(v) : await db.doc("ov/" + id).delete();
+}
 async function removeSelf(id) {
   const o = db ? dbOv.get(id) : cfg.ov.find(x => x.d + "-" + x.r === id); if (!o) return;
   const ids = [id, o.pair].filter(Boolean);
-  if (db) { try { for (const x of ids) await db.doc("ov/" + x).delete(); toast("바꾼 당직을 되돌렸어요"); } catch(e) { toast("되돌리지 못했어요. 권한을 확인해 주세요"); } }
+  if (db) { try { await dbMulti(ids.map(x => ["del", x])); toast("바꾼 당직을 되돌렸어요"); } catch(e) { toast("되돌리지 못했어요. 권한을 확인해 주세요"); } }
   else { cfg.ov = cfg.ov.filter(x => !ids.includes(x.d + "-" + x.r)); save("바꾼 당직을 되돌렸어요"); }
 }
 function stopSwap() { swapMode = 0; pick = null; }
@@ -562,7 +567,7 @@ $("dYes").onclick = async () => {
     const doc = { d: x.k, r: x.r, n, pair: other.k + "-" + other.r, by: me, at: Date.now() }; if (base !== gen) doc.o = base; return doc; };
   const da = mk(a, nb, b), db2 = mk(b, na, a);
   if (db) {
-    try { await db.doc("ov/" + a.k + "-" + a.r).set(da); await db.doc("ov/" + b.k + "-" + b.r).set(db2); toast(`바꿨어요: ${fmtM(a.k)} ⇄ ${fmtM(b.k)}`); renderMonth(); }
+    try { await dbMulti([["set", a.k + "-" + a.r, da], ["set", b.k + "-" + b.r, db2]]); toast(`바꿨어요: ${fmtM(a.k)} ⇄ ${fmtM(b.k)}`); renderMonth(); }
     catch(e) { toast("저장하지 못했어요. 잠시 뒤 다시 해 주세요"); renderMonth(); }
   } else {
     cfg.ov = cfg.ov.filter(o => !((o.d === a.k && o.r === a.r) || (o.d === b.k && o.r === b.r)));
