@@ -453,7 +453,7 @@ function renderHero() {
   }
   const roles = R.filter(r => cfg.rot[r].versions.some(v => v.order.includes(me)) || cfg.ov.some(o => o.r === r && o.n === me) || [...dbOv.values()].some(o => o.r === r && o.n === me));
   const cards = roles.map(r => {
-    const up = upcoming(me, r, 4);
+    const up = upcoming(me, r, 2);
     if (!up.length) return `<div class="mc ${r}"><div class="k">다음 ${RL[r]}</div><div class="none">예정된 당직이 없어요</div></div>`;
     const [f, ...rest] = up;
     return `<div class="mc ${r}"><div class="k">다음 ${RL[r]}</div>
