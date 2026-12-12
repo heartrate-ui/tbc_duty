@@ -209,6 +209,8 @@ details.box>div{padding:0 18px 18px}
 .rot li span{flex:1;font-weight:700}
 .rot li button{min-height:44px;min-width:44px;padding:0 8px;font-size:17px}
 .rot li select{min-height:44px;font-size:16px;padding:0 6px}
+.rot .io{flex-wrap:nowrap}.rot .io .lb{flex:none;width:2.6em;font-weight:700}.rot .io input,.rot .io select{flex:1 1 auto;min-width:0}.rot .io button{flex:none}
+.rot .chg{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--me);color:#111114;font-size:16px;line-height:1.5}
 .rot li.add span{color:var(--w)}.rot li.del span{text-decoration:line-through;color:var(--sub)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
 .row label{font-size:16px;color:var(--sub);display:flex;flex-direction:column;gap:3px}
@@ -350,7 +352,9 @@ const DEFAULT = {
   weekdayOnHolidays: true,
   rot: {
     w: { label: "평일당직", versions: [{ from: "2026-10-26", order: ["안상혁","이종웅","김용우","박동주","서은진","김낙성","박가영","남효주"], start: "안상혁" }] },
-    h: { label: "휴일당직", versions: [{ from: "2026-10-26", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","정성욱","남효주","박가영"], start: "이종웅" }] },
+    h: { label: "휴일당직", versions: [{ from: "2026-10-26", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","정성욱","남효주","박가영"], start: "이종웅" },
+      // 2027-01-01부터 정성욱 제외(임금피크)
+      { from: "2027-01-01", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","남효주","박가영"], start: "박가영" }] },
     e: { label: "휴일편집당직", versions: [{ from: "2026-10-26", order: ["박철희","권준범","김소연","이지원","박지영"], start: "박철희" }] }
   },
   holidays: {
@@ -450,7 +454,8 @@ const dday = k => { const n = Math.round((parse(k) - parse(today)) / 864e5); ret
 /* ---------- render ---------- */
 // 직함: 휴일편집당직은 데스크/PD(설정), 평일·휴일당직자는 기자
 const inRot = (r, n) => lastV(r).order.includes(n);
-const ROLE = n => (cfg.roles || {})[n] || DEFAULT.roles[n] || (inRot("e", n) ? "데스크" : inRot("w", n) || inRot("h", n) ? "기자" : "");
+const everIn = (r, n) => cfg.rot[r].versions.some(v => v.order.includes(n));
+const ROLE = n => (cfg.roles || {})[n] || DEFAULT.roles[n] || (inRot("e", n) ? "데스크" : inRot("w", n) || inRot("h", n) ? "기자" : everIn("e", n) ? "데스크" : everIn("w", n) || everIn("h", n) ? "기자" : "");
 const lastV = r => cfg.rot[r].versions.slice().sort((a,b) => a.from < b.from ? -1 : 1).pop();
 function renderHero() {
   const h = $("hero");
@@ -641,11 +646,15 @@ function renderRots() {
       <button data-a="up" data-r="${r}" data-i="${i}" aria-label="${esc(n)} 위로">↑</button><button data-a="dn" data-r="${r}" data-i="${i}" aria-label="${esc(n)} 아래로">↓</button><button data-a="rm" data-r="${r}" data-i="${i}" aria-label="${esc(n)} 빼기">✕</button></li>`).join("")
       + removed.map(n => `<li class="del"><span>${esc(n)}</span><button data-a="back" data-r="${r}" data-n="${esc(n)}">되살리기</button></li>`).join("");
     let preview = "";
-    if (changed && dr.from) { const st = startFor(r, dr.order, dr.from); preview = `<p class="note">${fmt(dr.from)}부터 첫 순번: <b>${esc(st || "-")}</b></p>`; }
+    if (changed && dr.from) { const st = startFor(r, dr.order, dr.from);
+      const what = [added.length ? `<b>${added.map(esc).join(", ")}</b> 넣기` : "", removed.length ? `<b>${removed.map(esc).join(", ")}</b> 빼기` : "",
+        !added.length && !removed.length ? "순서 변경" : ""].filter(Boolean).join(" · ");
+      preview = `<p class="chg">${fmt(dr.from)}부터 ${what}<br>그날부터 첫 순번: <b>${esc(st || "-")}</b> · ‘변경 적용’을 눌러야 저장돼요</p>`; }
     return `<div class="rot"><h3 style="color:var(--${r})">${RL[r]} <span class="muted" style="font-size:14px">${dr.order.length}명</span></h3>
       <ol>${list}</ol>
-      <div class="row"><input data-add="${r}" list="names" placeholder="새 인원 이름" aria-label="${RL[r]} 새 인원"><button data-a="add" data-r="${r}">추가</button></div>
-      <div class="row"><label>적용 날짜<input type="date" data-from="${r}" value="${dr.from}"></label>
+      <div class="row io"><span class="lb">넣기</span><input data-add="${r}" list="names" placeholder="새 인원 이름" aria-label="${RL[r]}에 넣을 사람"><button data-a="add" data-r="${r}">넣기</button></div>
+      <div class="row io"><span class="lb">빼기</span><select data-rmsel="${r}" aria-label="${RL[r]}에서 뺄 사람"><option value="">뺄 사람 선택</option>${dr.order.map(n => `<option>${esc(n)}</option>`).join("")}</select><button data-a="rmsel" data-r="${r}">빼기</button></div>
+      <div class="row"><label>적용 날짜 (이날부터 넣기·빼기·순서 변경 적용)<input type="date" data-from="${r}" value="${dr.from}"></label>
         <button class="prim" data-a="apply" data-r="${r}" ${changed ? "" : "disabled"}>변경 적용</button>${changed ? `<button data-a="reset" data-r="${r}">취소</button>` : ""}</div>
       ${preview}
       <div class="vlist"><b style="font-size:13px">변경 이력</b>${vs.map((v, i) => `<div><span>${fmt(v.from)}~ · ${v.order.length}명 · 첫 순번 ${esc(v.start)}</span>${i ? `<button data-a="vdel" data-r="${r}" data-f="${v.from}">이 변경 취소</button>` : ""}</div>`).join("")}</div></div>`;
@@ -667,6 +676,7 @@ $("rots").addEventListener("click", e => {
   if (a === "dn" && i < dr.order.length - 1) [dr.order[i+1], dr.order[i]] = [dr.order[i], dr.order[i+1]];
   if (a === "rm") dr.order.splice(i, 1);
   if (a === "back") dr.order.push(b.dataset.n);
+  if (a === "rmsel") { const v = document.querySelector(`[data-rmsel="${r}"]`).value; if (!v) { toast("뺄 사람을 골라 주세요"); return; } dr.order = dr.order.filter(n => n !== v); }
   if (a === "add") { const inp = document.querySelector(`[data-add="${r}"]`), v = inp.value.trim().replace(/\s+/g, "");
     if (!v) return; if (dr.order.includes(v)) { toast("이미 있는 이름이에요"); return; } dr.order.push(v); }
   if (a === "reset") delete draft[r];
