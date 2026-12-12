@@ -705,9 +705,9 @@ $("rs").onclick = () => { if (Date.now() - resetArm > 4000) { resetArm = Date.no
   cfg = JSON.parse(JSON.stringify(DEFAULT)); save("처음 설정으로 되돌렸어요"); };
 
 /* ---------- storage ---------- */
-let fb = null, admin = null;
+let fb = null, admin = null, dbErr = "";
 function storeStatus(t) {
-  $("store").textContent = db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
+  $("store").textContent = dbErr ? "공유 저장 연결 실패: " + dbErr : db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
   $("adm").innerHTML = fb ? (admin ? `<button id="admOut">${esc(admin.email)} · 관리자 로그아웃</button>` : `<button id="admIn">관리자 로그인</button>`) : "";
   $("storeNote").textContent = db
     ? "변경 내용은 이 페이지를 여는 모든 사람에게 바로 반영됩니다."
@@ -753,8 +753,8 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
     if (!d) return; db = d; storeStatus();
     d.collection("ov").onSnapshot(qs => {
       dbOv = new Map(); for (const doc of qs.docs) { const x = doc.data(); if (x && x.d && x.r && x.n) dbOv.set(doc.id, x); }
-      renderAll();
-    }, () => {});
+      dbErr = ""; renderAll();
+    }, err => { dbErr = (err && err.code) === "permission-denied" ? "Firestore 규칙을 확인해 주세요" : (err && err.code) || "알 수 없는 오류"; storeStatus(); });
     d.doc("config/main").onSnapshot(snap => {
       if (!snap.exists) return;
       try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = c; ls.set("duty.config", snap.data().json); renderAll(); } } catch(e) {}
