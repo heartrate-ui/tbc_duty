@@ -219,8 +219,7 @@ details.box>div{padding:0 18px 18px}
 textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:2px solid var(--line);background:var(--card);color:inherit;padding:10px}
 .admf{border:0;margin:0;padding:0;min-width:0}
 .admf:disabled :is(button,input,select,textarea),button:disabled{opacity:.45;cursor:not-allowed}
-.lock{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0 12px;font-weight:700;font-size:17px;line-height:1.5}
-.lock small{display:block;font-weight:500;font-size:15px;color:var(--muted)}
+.lock{margin:4px 0 12px;font-size:17px;line-height:1.5}
 .status{font-weight:700;font-size:16px;padding:8px 12px;border-radius:10px;background:var(--card);border:2px solid var(--line);display:inline-block}
 footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -736,7 +735,10 @@ function renderLock() {
     : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.`;
 }
 function storeStatus(t) {
-  $("store").textContent = dbErr ? "공유 저장 연결 실패: " + dbErr : db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
+  // 정상 연결이면 표시하지 않고, 연결 실패나 공유 저장이 없는 경우만 알림
+  const willShare = !!((window.claude && window.claude.use) || (window.TBC_FIREBASE && window.TBC_FIREBASE.apiKey));
+  const st = dbErr ? "공유 저장 연결 실패: " + dbErr : db || willShare ? "" : "이 브라우저에만 저장";
+  $("store").textContent = st; $("store").hidden = !st;
   $("adm").innerHTML = fb ? (admin ? `<button id="admOut">${esc(admin.email)} · 설정담당자 로그아웃</button>` : `<button class="prim" id="admIn">설정담당자 로그인</button>`) : "";
   renderLock();
   $("storeNote").textContent = db
@@ -800,7 +802,7 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
       if (!snap.exists || !snap.data().json) { const def = fix(JSON.stringify(DEFAULT)); if (cfgOK !== def) { cfg = JSON.parse(def); cfgOK = def; ls.del("duty.config"); renderAll(); } return; }
       try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = c; cfgOK = snap.data().json; ls.set("duty.config", cfgOK); renderAll(); } } catch(e) {}
     }, () => {});
-  } catch(e) {}
+  } catch(e) { dbErr = "연결하지 못했어요. 새로고침해 주세요"; storeStatus(); }
 })();
 }
 </script>
