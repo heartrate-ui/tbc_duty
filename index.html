@@ -709,9 +709,15 @@ $("rGo").onclick = () => { const r = $("rR").value, d = $("rD").value, n = $("rN
   if (!d || !n) { toast("날짜와 이름을 입력해 주세요"); return; }
   if (!setOv(d, r, n)) { toast("그날은 " + RL[r] + "이 없어요"); return; } save(`${fmt(d)} ${RL[r]}: ${n}`); };
 const ROLES = ["기자", "데스크", "PD"];
+// 그 사람이 서는 당직 종류(예정된 넣기·빼기가 있으면 날짜도 표시)
+function rotNote(r, n) {
+  const vs = cfg.rot[r].versions.slice().sort((a, b) => a.from < b.from ? -1 : 1), cur = activeV(cfg, r, today) || vs[0], fut = vs.filter(v => v.from > today);
+  if (cur.order.includes(n)) { const out = fut.find(v => !v.order.includes(n)); return out ? `${RL[r]}(${fmt(key(addD(parse(out.from), -1)))}까지)` : RL[r]; }
+  const inn = fut.find(v => v.order.includes(n)); return inn ? `${RL[r]}(${fmt(inn.from)}부터)` : "";
+}
 function renderRoles() {
-  const ppl = [...new Set(R.flatMap(r => lastV(r).order))].sort((a, b) => a.localeCompare(b, "ko"));
-  $("rlist").innerHTML = ppl.map(n => { const where = [inRot("w", n) || inRot("h", n) ? "평일·휴일당직" : "", inRot("e", n) ? "휴일편집당직" : ""].filter(Boolean).join(", ");
+  const ppl = [...currentMembers()].sort((a, b) => a.localeCompare(b, "ko"));
+  $("rlist").innerHTML = ppl.map(n => { const where = R.map(r => rotNote(r, n)).filter(Boolean).join(", ");
     return `<div><b style="min-width:4em">${esc(n)}</b><span class="muted">${where}</span><select data-role="${esc(n)}" aria-label="${esc(n)} 직함" style="margin-left:auto">${ROLES.map(x => `<option${ROLE(n) === x ? " selected" : ""}>${x}</option>`).join("")}</select></div>`; }).join("");
 }
 $("rlist").addEventListener("change", e => { const n = e.target.dataset.role; if (!n) return;
