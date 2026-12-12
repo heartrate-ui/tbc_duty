@@ -41,7 +41,7 @@ header{background:var(--band);color:#fff}
 .hero .who{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .hero .who #out{background:transparent;color:#fff;border-color:rgba(255,255,255,.7)}
 .whob{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-body.locked main,body.locked footer,body.locked .swapbar{display:none!important}
+body.locked main,body.locked footer,body.locked .swapbar,body.locked .swapdock{display:none!important}
 body.locked header{min-height:100vh;min-height:100dvh}
 body.locked .top b{visibility:hidden}
 body.locked .hero{padding-top:10vh}
@@ -115,10 +115,15 @@ section{padding:40px 0}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .legend{display:flex;gap:8px 18px;flex-wrap:wrap;font-size:17px;font-weight:600}
 .legend i{display:inline-block;width:18px;height:18px;border-radius:4px;margin-right:6px;vertical-align:-3px}
-.act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:22px}
-.act .go{background:var(--h);color:#fff;border-color:var(--h);font-size:20px;font-weight:800;min-height:56px;padding:0 22px}
-.act .go[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
-.act p{margin:0;color:var(--sub);font-size:17px}
+/* 월별 당직표를 보는 동안 화면 아래에 붙는 ‘당직 바꾸기’ 버튼 */
+.swapdock{position:fixed;left:0;right:0;bottom:0;z-index:19;display:none;background:color-mix(in srgb,var(--bg) 94%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.12);padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+.swapdock .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.swapdock .go{flex:0 1 440px;background:var(--h);color:#fff;border-color:var(--h);font-size:23px;font-weight:800;min-height:64px;padding:0 22px;border-radius:14px}
+.swapdock p{margin:0;color:var(--sub);font-size:17px}
+body.month-in:not(.picking-on):not(.locked):not(.is-admin) .swapdock{display:block}
+/* 페이지 맨 끝(관리자 메뉴·안내 글)이 아래 버튼에 가리지 않게 */
+body:not(.is-admin) footer{padding-bottom:110px}
+@media(max-width:600px){.swapdock{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.swapdock .go{flex:1}.swapdock p{display:none}}
 table{border-collapse:collapse;width:100%}
 .mt{table-layout:fixed;font-size:18px}
 .mt th{font-size:17px;font-weight:800;text-align:left;padding:12px;border-bottom:3px solid var(--ink)}
@@ -248,7 +253,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
     </div>
   </section>
 
-  <section style="padding-top:8px">
+  <section id="monthSec" style="padding-top:8px">
     <div class="wrap">
       <div class="head"><h2>월별 당직표</h2></div>
       <div class="mbw"><div class="monthbar">
@@ -258,7 +263,6 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
         <button id="next" aria-label="다음 달"><span class="t">다음 </span>▶</button>
         <button id="thisM">이번 달</button>
       </div></div>
-      <div class="act"><button class="go" id="swapBtn" aria-pressed="false">⇄ 당직 바꾸기</button><p id="tip"></p></div>
       <div class="calhead">
         <div class="legend">
           <span><i style="background:var(--me)"></i>내 당직</span>
@@ -331,6 +335,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
   </section>
 </main>
 <footer><div class="wrap">2026년 10월 26일 ~ 2027년 1월 3일은 게시된 당직표(손글씨 교환 포함)를 그대로 기록했고, 그 뒤는 순번 규칙으로 자동 계산합니다.</div></footer>
+<div class="swapdock"><div class="in"><button class="go" id="swapBtn" aria-pressed="false">⇄ 당직 바꾸기</button><p id="tip"></p></div></div>
 <div class="swapbar" role="status"><div class="in"><div class="t"><b id="swapMsg"></b><span id="swapSub"></span></div><button id="swapCancel">그만하기</button></div></div>
 <datalist id="names"></datalist>
 <script src="config.js"></script>
@@ -553,6 +558,10 @@ function startSwap() {
   renderMonth();
   document.querySelector(".monthbar").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
+// 월별 당직표가 화면에 들어와 있을 때만 아래쪽 버튼을 보여 줌
+if ("IntersectionObserver" in window) new IntersectionObserver(es => { for (const e of es) document.body.classList.toggle("month-in", e.isIntersecting); },
+  { rootMargin: "0px 0px -30% 0px" }).observe($("monthSec"));
+else document.body.classList.add("month-in");
 $("swapBtn").onclick = () => { if (swapMode) { stopSwap(); renderMonth(); } else startSwap(); };
 $("swapCancel").onclick = () => { stopSwap(); renderMonth(); };
 $("monthBox").addEventListener("click", e => {
@@ -591,7 +600,7 @@ function renderMonth() {
   $("monthBox").classList.toggle("picking", !!swapMode);
   document.body.classList.toggle("picking-on", !!swapMode);
   $("swapBtn").setAttribute("aria-pressed", !!swapMode);
-  $("swapBtn").parentElement.hidden = me === "관리자";
+  document.body.classList.toggle("is-admin", me === "관리자");
   $("swapBtn").textContent = swapMode ? "바꾸기 그만하기" : "⇄ 당직 바꾸기";
   $("tip").textContent = "다른 사람과 날짜를 바꾸기로 했다면 눌러 주세요.";
   $("vList").setAttribute("aria-pressed", view.mode === "list"); $("vCal").setAttribute("aria-pressed", view.mode === "cal");
