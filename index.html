@@ -210,6 +210,8 @@ details.box>div{padding:0 18px 18px}
 .rot li button{min-height:44px;min-width:44px;padding:0 8px;font-size:17px}
 .rot li select{min-height:44px;font-size:16px;padding:0 6px}
 .rot .io{flex-wrap:nowrap}.rot .io .lb{flex:none;width:2.6em;font-weight:700}.rot .io input,.rot .io select{flex:1 1 auto;min-width:0}.rot .io button{flex:none}
+.rdraft{background:var(--me);color:#111114;border-radius:10px;padding:10px 12px;margin:4px 0 8px;font-size:16px;line-height:1.5;display:block!important}
+.rdraft .row{margin-top:8px;border-top:0!important;padding:0!important;align-items:flex-end}.rdraft button{margin-left:0!important}.rdraft label{color:#111114}
 .rot .chg{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--me);color:#111114;font-size:16px;line-height:1.5}
 .rot li.add span{color:var(--w)}.rot li.del span{text-decoration:line-through;color:var(--sub)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
@@ -288,8 +290,8 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
       </div></details>
 
       <details class="box"><summary>직함 관리 (기자 · 데스크 · PD)</summary><div>
-        <p class="note">이름 옆에 붙는 직함입니다. 데스크가 바뀌거나 데스크가 다시 기자가 되면 여기서 바꿔 주세요.
-        당직 순번도 바뀌어야 한다면 위 ‘인원 · 순서 관리’에서 휴일편집당직 명단과 평일·휴일당직 명단을 함께 고치세요(적용 날짜 지정).</p>
+        <p class="note">이름 옆에 붙는 직함입니다. <b>지사장</b>은 휴일당직만 섭니다: 지사장으로 바꾸면 평일당직에서 빼는 날짜를, 지사장에서 기자로 바꾸면 평일당직에 넣는 날짜를 물어봅니다.
+        데스크·PD로 바뀌어 당직 순번도 바뀌어야 한다면 위 ‘인원 · 순서 관리’에서 명단을 함께 고치세요(적용 날짜 지정).</p>
         <div class="olist" id="rlist" style="max-height:none"></div>
       </div></details>
 
@@ -363,7 +365,7 @@ const DEFAULT = {
     "2027-09-14":"추석 연휴","2027-09-15":"추석","2027-09-16":"추석 연휴","2027-10-03":"개천절","2027-10-04":"대체공휴일(개천절)",
     "2027-10-09":"한글날","2027-10-11":"대체공휴일(한글날)","2027-12-25":"성탄절","2027-12-27":"대체공휴일(성탄절)","2028-01-01":"신정"
   },
-  roles: { "이지원": "데스크", "박철희": "데스크", "권준범": "데스크", "김소연": "PD", "박지영": "PD" },
+  roles: { "이지원": "데스크", "박철희": "데스크", "권준범": "데스크", "김소연": "PD", "박지영": "PD", "양병운": "지사장", "정성욱": "지사장" },
   ov: [
     {d:"2026-10-29",r:"w",n:"남효주"},{d:"2026-11-04",r:"w",n:"서은진"},{d:"2026-11-10",r:"w",n:"이종웅"},{d:"2026-11-18",r:"w",n:"박동주"},
     {d:"2026-12-04",r:"w",n:"김용우"},{d:"2026-12-10",r:"w",n:"김낙성"},{d:"2026-12-11",r:"w",n:"김낙성"},{d:"2026-12-15",r:"w",n:"이종웅"},
@@ -678,7 +680,9 @@ $("rots").addEventListener("click", e => {
   if (a === "back") dr.order.push(b.dataset.n);
   if (a === "rmsel") { const v = document.querySelector(`[data-rmsel="${r}"]`).value; if (!v) { toast("뺄 사람을 골라 주세요"); return; } dr.order = dr.order.filter(n => n !== v); }
   if (a === "add") { const inp = document.querySelector(`[data-add="${r}"]`), v = inp.value.trim().replace(/\s+/g, "");
-    if (!v) return; if (dr.order.includes(v)) { toast("이미 있는 이름이에요"); return; } dr.order.push(v); }
+    if (!v) return; if (dr.order.includes(v)) { toast("이미 있는 이름이에요"); return; }
+    if (r === "w" && ROLE(v) === "지사장") { toast("지사장은 휴일당직만 서요. 직함 관리에서 직함을 먼저 바꿔 주세요"); return; }
+    dr.order.push(v); }
   if (a === "reset") delete draft[r];
   if (a === "apply") {
     if (!dr.order.length) { toast("최소 1명은 있어야 해요"); return; }
@@ -708,20 +712,52 @@ $("sGo").onclick = () => { const r = $("sR").value, a = $("sA").value, b = $("sB
 $("rGo").onclick = () => { const r = $("rR").value, d = $("rD").value, n = $("rN").value.trim().replace(/\s+/g, "");
   if (!d || !n) { toast("날짜와 이름을 입력해 주세요"); return; }
   if (!setOv(d, r, n)) { toast("그날은 " + RL[r] + "이 없어요"); return; } save(`${fmt(d)} ${RL[r]}: ${n}`); };
-const ROLES = ["기자", "데스크", "PD"];
+const ROLES = ["기자", "데스크", "PD", "지사장"];
+let roleDraft = null; // 지사장 ↔ 기자 변경 시 평일당직 빼기/넣기 날짜를 묻는 중: { n, to, mode: "out"|"in", from }
 // 그 사람이 서는 당직 종류(예정된 넣기·빼기가 있으면 날짜도 표시)
 function rotNote(r, n) {
   const vs = cfg.rot[r].versions.slice().sort((a, b) => a.from < b.from ? -1 : 1), cur = activeV(cfg, r, today) || vs[0], fut = vs.filter(v => v.from > today);
-  if (cur.order.includes(n)) { const out = fut.find(v => !v.order.includes(n)); return out ? `${RL[r]}(${fmt(key(addD(parse(out.from), -1)))}까지)` : RL[r]; }
+  if (cur.order.includes(n)) { const out = fut.find(v => !v.order.includes(n)); if (!out) return RL[r];
+    const back = fut.find(v => v.from > out.from && v.order.includes(n));
+    return `${RL[r]}(${fmt(key(addD(parse(out.from), -1)))}까지${back ? `, ${fmt(back.from)}부터 다시` : ""})`; }
   const inn = fut.find(v => v.order.includes(n)); return inn ? `${RL[r]}(${fmt(inn.from)}부터)` : "";
 }
 function renderRoles() {
   const ppl = [...currentMembers()].sort((a, b) => a.localeCompare(b, "ko"));
   $("rlist").innerHTML = ppl.map(n => { const where = R.map(r => rotNote(r, n)).filter(Boolean).join(", ");
-    return `<div><b style="min-width:4em">${esc(n)}</b><span class="muted">${where}</span><select data-role="${esc(n)}" aria-label="${esc(n)} 직함" style="margin-left:auto">${ROLES.map(x => `<option${ROLE(n) === x ? " selected" : ""}>${x}</option>`).join("")}</select></div>`; }).join("");
+    const rd = roleDraft && roleDraft.n === n ? roleDraft : null, sel = rd ? rd.to : ROLE(n);
+    const panel = rd ? `<div class="rdraft">${rd.mode === "out"
+        ? `지사장은 휴일당직만 서요. <b>${esc(n)}</b>님을 평일당직에서 언제부터 뺄까요?`
+        : `기자는 평일당직도 서요. <b>${esc(n)}</b>님을 평일당직에 언제부터 넣을까요? (순번 맨 뒤에 넣고, 순서는 ‘인원 · 순서 관리’에서 바꿀 수 있어요)`}
+      <div class="row"><label>적용 날짜<input type="date" data-rdate value="${rd.from}"></label>
+        <button class="prim" data-ra="apply">${rd.mode === "out" ? "빼고 직함 바꾸기" : "넣고 직함 바꾸기"}</button>
+        ${rd.mode === "in" ? `<button data-ra="only">평일당직 없이 직함만</button>` : ""}<button data-ra="cancel">취소</button></div></div>` : "";
+    return `<div><b style="min-width:4em">${esc(n)}</b><span class="muted">${where}</span><select data-role="${esc(n)}" aria-label="${esc(n)} 직함" style="margin-left:auto">${ROLES.map(x => `<option${sel === x ? " selected" : ""}>${x}</option>`).join("")}</select></div>${panel}`; }).join("");
 }
-$("rlist").addEventListener("change", e => { const n = e.target.dataset.role; if (!n) return;
-  cfg.roles = { ...(cfg.roles || {}), [n]: e.target.value }; save(`${n} 직함을 ${e.target.value}(으)로 바꿨어요`); });
+const setRole = (n, to) => { cfg.roles = { ...(cfg.roles || {}), [n]: to }; };
+// 평일당직 명단을 날짜 기준으로 바꿈(인원 · 순서 관리의 ‘변경 적용’과 같은 방식)
+function applyW(order, from) {
+  const start = startFor("w", order, from);
+  cfg.rot.w.versions = cfg.rot.w.versions.filter(v => v.from < from); cfg.rot.w.versions.push({ from, order, start }); delete draft.w;
+}
+$("rlist").addEventListener("change", e => {
+  if (e.target.matches("[data-rdate]")) { if (roleDraft) roleDraft.from = e.target.value; return; }
+  const n = e.target.dataset.role; if (!n) return; const to = e.target.value, was = ROLE(n), inW = lastV("w").order.includes(n);
+  const from = key(addD(new Date(), 1)) < cfg.start ? cfg.start : key(addD(new Date(), 1));
+  if (to === "지사장" && inW) { roleDraft = { n, to, mode: "out", from }; renderRoles(); return; }
+  if (was === "지사장" && to === "기자" && !inW) { roleDraft = { n, to, mode: "in", from }; renderRoles(); return; }
+  roleDraft = null; setRole(n, to); save(`${n} 직함을 ${to}(으)로 바꿨어요`);
+});
+$("rlist").addEventListener("click", e => {
+  const b = e.target.closest("[data-ra]"); if (!b || !roleDraft) return; const { n, to, mode, from } = roleDraft;
+  if (b.dataset.ra === "cancel") { roleDraft = null; renderRoles(); return; }
+  if (b.dataset.ra === "only") { roleDraft = null; setRole(n, to); save(`${n} 직함을 ${to}(으)로 바꿨어요`); return; }
+  if (!from || from < cfg.start) { toast("기록 시작일 이후 날짜를 골라 주세요"); return; }
+  const order = lastV("w").order.filter(x => x !== n); if (mode === "in") order.push(n);
+  if (!order.length) { toast("평일당직에 최소 1명은 있어야 해요"); return; }
+  roleDraft = null; setRole(n, to); applyW(order, from);
+  save(`${n}: ${to}, ${fmt(from)}부터 평일당직 ${mode === "out" ? "제외" : "포함"}`);
+});
 function renderOv() {
   const selfL = [...dbOv.values()].sort((a,b) => a.d < b.d ? 1 : -1);
   const list = cfg.ov.filter(o => !dbOv.has(o.d + "-" + o.r)).sort((a,b) => a.d < b.d ? 1 : -1);
