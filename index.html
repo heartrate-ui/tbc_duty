@@ -735,7 +735,7 @@ function renderLock() {
   if (ok) return;
   const checking = fb && admin && !adminOK;
   $("admLock").innerHTML = checking ? "설정담당자 계정인지 확인하고 있어요…"
-    : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.<small>${fb ? "설정담당자는 위의 ‘설정담당자 로그인’ 버튼으로 로그인하면 바로 수정할 수 있어요." : "‘관리자’로 들어오면 수정할 수 있어요."}</small>`;
+    : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.${fb ? "<small>설정담당자는 위의 ‘설정담당자 로그인’ 버튼으로 로그인하면 바로 수정할 수 있어요.</small>" : ""}`;
 }
 function storeStatus(t) {
   $("store").textContent = dbErr ? "공유 저장 연결 실패: " + dbErr : db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
