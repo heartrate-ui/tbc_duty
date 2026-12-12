@@ -280,7 +280,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
       <div class="row" style="margin:4px 0 8px"><span class="status" id="store"></span><span id="adm"></span></div>
       <div class="lock" id="admLock" hidden></div>
       <fieldset class="admf" id="admF">
-      <p class="note">순번은 평일·휴일·편집휴일이 각각 따로 돌아갑니다. 인원이 바뀌면 ‘적용 날짜’부터 새 순서로 이어서 계산하고, 그 전 기록은 그대로 둡니다.</p>
+      <p class="note">인원이 바뀌면 ‘적용 날짜’부터 새 순서로 이어서 계산하고, 그 전 기록은 그대로 둡니다.</p>
 
       <details class="box" id="dRot"><summary>인원 · 순서 관리 (입사 · 퇴사 · 순서 변경)</summary><div>
         <div class="rots" id="rots"></div>
@@ -735,7 +735,7 @@ function renderLock() {
   if (ok) return;
   const checking = fb && admin && !adminOK;
   $("admLock").innerHTML = checking ? "설정담당자 계정인지 확인하고 있어요…"
-    : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.${fb ? "<small>설정담당자는 위의 ‘설정담당자 로그인’ 버튼으로 로그인하면 바로 수정할 수 있어요.</small>" : ""}`;
+    : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.`;
 }
 function storeStatus(t) {
   $("store").textContent = dbErr ? "공유 저장 연결 실패: " + dbErr : db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
