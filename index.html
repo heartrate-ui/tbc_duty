@@ -263,7 +263,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
         <div class="legend">
           <span><i style="background:var(--w)"></i>평일당직</span>
           <span><i style="background:var(--h)"></i>휴일당직</span>
-          <span><i style="background:var(--e)"></i>편집휴일당직</span>
+          <span><i style="background:var(--e)"></i>휴일편집당직</span>
           <span><i style="background:var(--me);box-shadow:inset 4px 0 0 var(--w)"></i>내 당직</span>
         </div>
         <span class="seg"><button id="vCal" aria-pressed="true">달력</button><button id="vList" aria-pressed="false">목록</button></span>
@@ -285,20 +285,20 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
 
       <details class="box"><summary>직함 관리 (기자 · 데스크 · PD)</summary><div>
         <p class="note">이름 옆에 붙는 직함입니다. 데스크가 바뀌거나 데스크가 다시 기자가 되면 여기서 바꿔 주세요.
-        당직 순번도 바뀌어야 한다면 위 ‘인원 · 순서 관리’에서 편집휴일당직 명단과 평일·휴일당직 명단을 함께 고치세요(적용 날짜 지정).</p>
+        당직 순번도 바뀌어야 한다면 위 ‘인원 · 순서 관리’에서 휴일편집당직 명단과 평일·휴일당직 명단을 함께 고치세요(적용 날짜 지정).</p>
         <div class="olist" id="rlist" style="max-height:none"></div>
       </div></details>
 
       <details class="box"><summary>당직 교환 등록 · 삭제</summary><div>
         <p class="note">두 사람이 날짜를 맞바꿨다면 ‘맞교환’, 한 날만 대신 서는 경우는 ‘대신 서기’로 등록하세요. 기본 순번 계산은 바뀌지 않습니다.</p>
         <div class="row">
-          <label>당직 종류<select id="sR"><option value="w">평일당직</option><option value="h">휴일당직</option><option value="e">편집휴일당직</option></select></label>
+          <label>당직 종류<select id="sR"><option value="w">평일당직</option><option value="h">휴일당직</option><option value="e">휴일편집당직</option></select></label>
           <label>날짜 A<input type="date" id="sA"></label>
           <label>날짜 B<input type="date" id="sB"></label>
           <button class="prim" id="sGo">맞교환</button>
         </div>
         <div class="row">
-          <label>당직 종류<select id="rR"><option value="w">평일당직</option><option value="h">휴일당직</option><option value="e">편집휴일당직</option></select></label>
+          <label>당직 종류<select id="rR"><option value="w">평일당직</option><option value="h">휴일당직</option><option value="e">휴일편집당직</option></select></label>
           <label>날짜<input type="date" id="rD"></label>
           <label>대신 설 사람<input id="rN" list="names" placeholder="이름"></label>
           <button class="prim" id="rGo">대신 서기</button>
@@ -307,7 +307,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
       </div></details>
 
       <details class="box"><summary>공휴일 관리</summary><div>
-        <p class="note">공휴일은 휴일당직·편집휴일당직 순번이 돌아갑니다. 평일 공휴일에도 평일당직은 그대로 돌아갑니다(12/25, 1/1 표 기준). 대체공휴일을 당직표에서 휴일로 칠지 확인해 조정하세요.</p>
+        <p class="note">공휴일은 휴일당직·휴일편집당직 순번이 돌아갑니다. 평일 공휴일에도 평일당직은 그대로 돌아갑니다(12/25, 1/1 표 기준). 대체공휴일을 당직표에서 휴일로 칠지 확인해 조정하세요.</p>
         <div class="row">
           <label>날짜<input type="date" id="hD"></label>
           <label>이름<input id="hN" placeholder="예: 대체공휴일"></label>
@@ -348,7 +348,7 @@ const DEFAULT = {
   rot: {
     w: { label: "평일당직", versions: [{ from: "2026-10-26", order: ["안상혁","이종웅","김용우","박동주","서은진","김낙성","박가영","남효주"], start: "안상혁" }] },
     h: { label: "휴일당직", versions: [{ from: "2026-10-26", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","정성욱","남효주","박가영"], start: "이종웅" }] },
-    e: { label: "편집휴일당직", versions: [{ from: "2026-10-26", order: ["박철희","권준범","김소연","이지원","박지영"], start: "박철희" }] }
+    e: { label: "휴일편집당직", versions: [{ from: "2026-10-26", order: ["박철희","권준범","김소연","이지원","박지영"], start: "박철희" }] }
   },
   holidays: {
     "2026-12-25":"성탄절","2027-01-01":"신정","2027-02-05":"설날 연휴","2027-02-06":"설날","2027-02-07":"설날 연휴","2027-02-08":"대체공휴일(설날)",
@@ -367,7 +367,7 @@ const DEFAULT = {
     {d:"2026-11-21",r:"e",n:"김소연"},{d:"2026-12-05",r:"e",n:"김소연"},{d:"2027-01-01",r:"e",n:"김소연",o:"박철희"}
   ]
 };
-const R = ["w","h","e"], SHOW = ["h","w","e"], RL = {w:"평일당직",h:"휴일당직",e:"편집휴일당직"};
+const R = ["w","h","e"], SHOW = ["h","w","e"], RL = {w:"평일당직",h:"휴일당직",e:"휴일편집당직"};
 const DOW = ["일","월","화","수","목","금","토"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -446,7 +446,7 @@ const dday = k => { const n = Math.round((parse(k) - parse(today)) / 864e5); ret
 
 
 /* ---------- render ---------- */
-// 직함: 편집휴일당직은 데스크/PD(설정), 평일·휴일당직자는 기자
+// 직함: 휴일편집당직은 데스크/PD(설정), 평일·휴일당직자는 기자
 const inRot = (r, n) => lastV(r).order.includes(n);
 const ROLE = n => (cfg.roles || {})[n] || DEFAULT.roles[n] || (inRot("e", n) ? "데스크" : inRot("w", n) || inRot("h", n) ? "기자" : "");
 const lastV = r => cfg.rot[r].versions.slice().sort((a,b) => a.from < b.from ? -1 : 1).pop();
@@ -613,7 +613,7 @@ function renderMonth() {
       rows += `<tr class="${row.hol ? "hol" : ""}${k === today ? " now" : ""}"><td class="dt">${k === today ? `<span class="tdl">오늘</span>` : (d.getMonth()+1) + "/" + d.getDate()}</td>
         <td class="dw ${dw === 0 ? "sun" : dw === 6 ? "sat" : hn ? "holn" : ""}">${DOW[dw]}${hn ? `<span class="hl">${esc(hn)}</span>` : ""}</td>
         <td>${[nm(cell(k,"h"),k,"h"), nm(cell(k,"w"),k,"w")].filter(Boolean).join(" ")}</td><td>${nm(cell(k,"e"),k,"e")}</td></tr>`; }
-    $("month").innerHTML = `<div class="scroll"><table class="mt"><colgroup><col style="width:16%"><col style="width:24%"><col style="width:36%"><col style="width:24%"></colgroup><thead><tr><th>날짜</th><th>요일</th><th>당직 <span class="w">평일</span>·<span class="h">휴일</span></th><th class="e">편집휴일</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    $("month").innerHTML = `<div class="scroll"><table class="mt"><colgroup><col style="width:16%"><col style="width:24%"><col style="width:36%"><col style="width:24%"></colgroup><thead><tr><th>날짜</th><th>요일</th><th>당직 <span class="w">평일</span>·<span class="h">휴일</span></th><th class="e">휴일편집</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else {
     let g = DOW.map((x, i) => `<div class="wh${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${x}</div>`).join("");
     for (let i = 0; i < first.getDay(); i++) g += `<div class="x"></div>`;
@@ -695,7 +695,7 @@ $("rGo").onclick = () => { const r = $("rR").value, d = $("rD").value, n = $("rN
 const ROLES = ["기자", "데스크", "PD"];
 function renderRoles() {
   const ppl = [...new Set(R.flatMap(r => lastV(r).order))].sort((a, b) => a.localeCompare(b, "ko"));
-  $("rlist").innerHTML = ppl.map(n => { const where = [inRot("w", n) || inRot("h", n) ? "평일·휴일당직" : "", inRot("e", n) ? "편집휴일당직" : ""].filter(Boolean).join(", ");
+  $("rlist").innerHTML = ppl.map(n => { const where = [inRot("w", n) || inRot("h", n) ? "평일·휴일당직" : "", inRot("e", n) ? "휴일편집당직" : ""].filter(Boolean).join(", ");
     return `<div><b style="min-width:4em">${esc(n)}</b><span class="muted">${where}</span><select data-role="${esc(n)}" aria-label="${esc(n)} 직함" style="margin-left:auto">${ROLES.map(x => `<option${ROLE(n) === x ? " selected" : ""}>${x}</option>`).join("")}</select></div>`; }).join("");
 }
 $("rlist").addEventListener("change", e => { const n = e.target.dataset.role; if (!n) return;
