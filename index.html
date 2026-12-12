@@ -2,15 +2,16 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta name="theme-color" content="#0b4ea2">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TBC 취재기자 당직표</title>
 <meta name="claude:search" content="방송사 취재기자와 데스크·PD의 평일·휴일 당직 순번을 자동으로 계산해 보여주는 당직표 페이지. 이름을 입력해 들어가면 내 다음 당직일이 며칠 후인지 크게 뜨고, 오늘과 이번 주 당직자, 월별 당직 달력과 목록을 볼 수 있다. 글자 크기 조절, 단계별 당직 교환, 관리자용 인원·공휴일 설정이 있다. 근무표, 당번표, 로테이션 스케줄러.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
 <style>
 :root{color-scheme:light dark;--zoom:1;
---bg:light-dark(#ffffff,#08140e);--ink:light-dark(#111114,#f1f6f3);--sub:light-dark(#4a4f59,#b4c4bb);
---line:light-dark(#d6dade,#2a4034);--mist:light-dark(#eef7f2,#0f2219);--card:light-dark(#ffffff,#0e1d16);
---band:light-dark(#00703d,#004d2a);
+--bg:light-dark(#ffffff,#070e1a);--ink:light-dark(#111114,#f1f4f9);--sub:light-dark(#4a4f59,#b4bfd0);
+--line:light-dark(#d6dade,#2a3650);--mist:light-dark(#eef3fb,#0f1a2e);--card:light-dark(#ffffff,#0d1626);
+--band:light-dark(#0b4ea2,#0a3878);
 --w:light-dark(#007a43,#5fe0a6);--h:light-dark(#c2410c,#ffa077);--e:light-dark(#2f4bc4,#a6b8ff);
 --wbg:light-dark(#e4f5ec,#103322);--hbg:light-dark(#fdebe1,#3d1d10);--ebg:light-dark(#e7ebfb,#1a2350);
 --wk:light-dark(#fff6f0,#1c1510);--me:light-dark(#ffe14d,#6b5600);
@@ -34,7 +35,7 @@ header{background:var(--band);color:#fff}
 .top b{font-size:18px;font-weight:700}
 .fs{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:600}
 .fs button{min-height:44px;min-width:48px;padding:0 10px;background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
-.fs button[aria-pressed=true]{background:#fff;color:#00703d;border-color:#fff}
+.fs button[aria-pressed=true]{background:#fff;color:#0b4ea2;border-color:#fff}
 .hero{padding:24px 0 36px}
 .hero h1{font-size:clamp(34px,5.4vw,54px);letter-spacing:-.03em;font-weight:800}
 .hero p{margin:8px 0 0;font-size:20px}
@@ -63,7 +64,7 @@ body.locked .hero{padding-top:10vh}
 .mc .none{font-size:21px;font-weight:700;margin-top:8px}
 .mc.w{background:#fff;color:#111114}.mc.w .k{color:#007a43}.mc.w .dd{background:#007a43;color:#fff}.mc.w li{border-color:#dfe5e1}
 .mc.h{background:#c2410c}.mc.h .dd{background:#fff;color:#c2410c}
-.mc.e{background:#2f4bc4}.mc.e .dd{background:#fff;color:#2f4bc4}
+.mc.e{background:#fff;color:#111114}.mc.e .k{color:#2f4bc4}.mc.e .dd{background:#2f4bc4;color:#fff}.mc.e li{border-color:#dfe3f3}
 .go2{background:#111114;color:#fff;border:0;font-size:20px;font-weight:800;min-height:56px;padding:0 22px}
 @media(max-width:600px){.whob{width:100%}.go2{flex:1}}
 .myswaps{margin-top:16px;font-size:18px;background:rgba(0,0,0,.2);border-radius:14px;padding:12px 16px}
