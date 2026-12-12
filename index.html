@@ -593,10 +593,10 @@ function renderMonth() {
     let rows = "";
     for (let d = first; d <= last; d = addD(d, 1)) { const k = key(d); if (k < cfg.start) continue;
       const row = S.get(k) || {}, hn = cfg.holidays[k], dw = d.getDay();
-      rows += `<tr class="${row.hol ? "hol" : ""}${k === today ? " now" : ""}"><td class="dt">${k === today ? `<span class="tdl">오늘<wbr>(${d.getDate()})</span>` : (d.getMonth()+1) + "/" + d.getDate()}</td>
+      rows += `<tr class="${row.hol ? "hol" : ""}${k === today ? " now" : ""}"><td class="dt">${k === today ? `<span class="tdl">오늘</span>` : (d.getMonth()+1) + "/" + d.getDate()}</td>
         <td class="dw ${dw === 0 ? "sun" : dw === 6 ? "sat" : hn ? "holn" : ""}">${DOW[dw]}${hn ? `<span class="hl">${esc(hn)}</span>` : ""}</td>
         <td>${[nm(cell(k,"h"),k,"h"), nm(cell(k,"w"),k,"w")].filter(Boolean).join(" ")}</td><td>${nm(cell(k,"e"),k,"e")}</td></tr>`; }
-    $("month").innerHTML = `<div class="scroll"><table class="mt"><colgroup><col style="width:21%"><col style="width:19%"><col style="width:36%"><col style="width:24%"></colgroup><thead><tr><th>날짜</th><th>요일</th><th>당직 <span class="w">평일</span>·<span class="h">휴일</span></th><th class="e">편집휴일</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    $("month").innerHTML = `<div class="scroll"><table class="mt"><colgroup><col style="width:16%"><col style="width:24%"><col style="width:36%"><col style="width:24%"></colgroup><thead><tr><th>날짜</th><th>요일</th><th>당직 <span class="w">평일</span>·<span class="h">휴일</span></th><th class="e">편집휴일</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else {
     let g = DOW.map((x, i) => `<div class="wh${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${x}</div>`).join("");
     for (let i = 0; i < first.getDay(); i++) g += `<div class="x"></div>`;
