@@ -391,9 +391,8 @@ try { const s = ls.get("duty.config"); if (s) cfg = JSON.parse(s); } catch(e) {}
 const RENAME = { "양명운": "양병운" };
 const fix = t => Object.entries(RENAME).reduce((x, [o, n]) => x.split(o).join(n), t);
 cfg = JSON.parse(fix(JSON.stringify(cfg)));
-// 이름 로그인은 이 창(탭)을 닫으면 풀림: 새로 접속할 때마다 이름을 입력
-ls.del("duty.me");
-let db = null, me = fix(ss.get("duty.me") || "");
+// 한 번 입력한 이름은 이 기기에 기억(로그아웃하면 지움)
+let db = null, me = fix(ls.get("duty.me") || ss.get("duty.me") || "");
 let cfgOK = JSON.stringify(cfg);
 const today = key(new Date());
 let view = { y: new Date().getFullYear(), m: new Date().getMonth(), mode: ls.get("duty.view") || "cal" };
@@ -464,6 +463,7 @@ function renderHero() {
         <input id="ln" name="duty-name" placeholder="예: 홍길동" autocomplete="name" autocapitalize="off" spellcheck="false" enterkeyhint="go">
         <button>들어가기</button>
         <div id="le" role="alert"></div>
+        <small>한 번 들어오면 이 휴대폰(컴퓨터)에서는 다음부터 바로 열려요.</small>
       </form>`;
     return;
   }
@@ -485,14 +485,14 @@ $("hero").addEventListener("submit", e => {
   const v = $("ln").value.replace(/\s+/g, "").replace(/(기자|님|선배|부장|차장|국장)$/, "");
   if (!v) { $("le").innerHTML = `<div class="err">이름을 입력해 주세요.</div>`; $("ln").focus(); return; }
   if (v !== "관리자" && !members().includes(v)) { $("le").innerHTML = `<div class="err">등록된 이름이 아니에요. 띄어쓰기 없이 성함을 정확히 입력해 주세요.</div>`; $("ln").select(); return; }
-  me = v; ss.set("duty.me", v);
+  me = v; ls.set("duty.me", v);
   if (v === "관리자") { $("admAll").open = true;
     // 설정담당자 구글 로그인이 아직 없으면 바로 로그인 창을 띄움(이미 로그인돼 있으면 그대로)
     if (fb && authReady && !admin) admLogin(); }
   renderAll(); window.scrollTo({ top: 0 });
 });
 $("hero").addEventListener("click", e => {
-  if (e.target.closest("#out")) { me = ""; ss.del("duty.me"); stopSwap(); renderAll(); return; }
+  if (e.target.closest("#out")) { me = ""; ls.del("duty.me"); ss.del("duty.me"); stopSwap(); renderAll(); return; }
   const b = e.target.closest("[data-cancel]"); if (b) removeSelf(b.dataset.cancel);
 });
 
