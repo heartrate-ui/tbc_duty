@@ -217,6 +217,10 @@ details.box>div{padding:0 18px 18px}
 .olist div{display:flex;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .olist button{margin-left:auto}
 textarea{width:100%;min-height:120px;font:14px/1.4 ui-monospace,monospace;border-radius:10px;border:2px solid var(--line);background:var(--card);color:inherit;padding:10px}
+.admf{border:0;margin:0;padding:0;min-width:0}
+.admf:disabled :is(button,input,select,textarea),button:disabled{opacity:.45;cursor:not-allowed}
+.lock{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin:8px 0 12px;font-weight:700;font-size:17px;line-height:1.5}
+.lock small{display:block;font-weight:500;font-size:15px;color:var(--muted)}
 .status{font-weight:700;font-size:16px;padding:8px 12px;border-radius:10px;background:var(--card);border:2px solid var(--line);display:inline-block}
 footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -271,8 +275,10 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
 
   <section class="admin">
     <div class="wrap">
-      <details class="all"><summary>관리자 메뉴 (설정 담당자용)</summary>
+      <details class="all" id="admAll"><summary>관리자 메뉴 (설정 담당자용)</summary>
       <div class="row" style="margin:4px 0 8px"><span class="status" id="store"></span><span id="adm"></span></div>
+      <div class="lock" id="admLock" hidden></div>
+      <fieldset class="admf" id="admF">
       <p class="note">순번은 평일·휴일·편집휴일이 각각 따로 돌아갑니다. 인원이 바뀌면 ‘적용 날짜’부터 새 순서로 이어서 계산하고, 그 전 기록은 그대로 둡니다.</p>
 
       <details class="box" id="dRot"><summary>인원 · 순서 관리 (입사 · 퇴사 · 순서 변경)</summary><div>
@@ -321,6 +327,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
         </div>
         <textarea id="ta" placeholder="설정(JSON)을 여기에 붙여넣거나, 복사된 내용을 확인하세요."></textarea>
       </div></details>
+      </fieldset>
       </details>
     </div>
   </section>
@@ -372,6 +379,7 @@ const addD = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate()+n);
 const fmt = s => { const d = parse(s); return (d.getMonth()+1)+"/"+d.getDate()+"("+DOW[d.getDay()]+")"; };
 const fmtM = s => { const d = parse(s); return (d.getMonth()+1)+"월 "+d.getDate()+"일 ("+DOW[d.getDay()]+")"; };
 const fmtL = s => { const d = parse(s); return (d.getMonth()+1)+"월 "+d.getDate()+"일 "+DOW[d.getDay()]+"요일"; };
+const ss = { get(k){ try { return sessionStorage.getItem(k); } catch(e) { return null; } }, set(k,v){ try { sessionStorage.setItem(k,v); } catch(e){} }, del(k){ try { sessionStorage.removeItem(k); } catch(e){} } };
 const ls = { get(k){ try { return localStorage.getItem(k); } catch(e) { return null; } }, set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }, del(k){ try { localStorage.removeItem(k); } catch(e){} } };
 const toast = t => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3500); };
 
@@ -380,7 +388,10 @@ try { const s = ls.get("duty.config"); if (s) cfg = JSON.parse(s); } catch(e) {}
 const RENAME = { "양명운": "양병운" };
 const fix = t => Object.entries(RENAME).reduce((x, [o, n]) => x.split(o).join(n), t);
 cfg = JSON.parse(fix(JSON.stringify(cfg)));
-let db = null, me = fix(ls.get("duty.me") || "");
+// 이름 로그인은 이 창(탭)을 닫으면 풀림: 새로 접속할 때마다 이름을 입력
+ls.del("duty.me");
+let db = null, me = fix(ss.get("duty.me") || "");
+let cfgOK = JSON.stringify(cfg);
 const today = key(new Date());
 let view = { y: new Date().getFullYear(), m: new Date().getMonth(), mode: ls.get("duty.view") || "cal" };
 /* 글자 크기 */
@@ -465,17 +476,21 @@ function renderHero() {
   }).join("");
   h.innerHTML = `<div class="who"><h1>${me === "관리자" ? "관리자 모드" : esc(me) + (ROLE(me) ? " " + esc(ROLE(me)) : "") + "님의 다음 당직"}</h1><div class="whob">${cards ? `<button class="go2" id="swapTop">⇄ 내 당직 바꾸기</button>` : ""}<button id="out">로그아웃</button></div></div>
     <p>바꾼 날짜까지 반영된 일정이에요.</p>
-    ${me === "관리자" ? `<p>관리자 모드예요. 개인 당직 대신 전체 표와 맨 아래 관리자 메뉴를 쓰세요.</p>` : `<div class="mine">${cards || `<div class="mc w"><div class="none">이 이름으로 배정된 당직이 없어요.</div></div>`}</div>${mySwaps()}`}`;
+    ${me === "관리자" ? `<p>관리자 모드예요. 개인 당직 대신 전체 표와 맨 아래 관리자 메뉴를 쓰세요.${canEdit() ? "" : " 설정을 바꾸려면 관리자 메뉴에서 ‘설정담당자 로그인’을 해 주세요."}</p>` : `<div class="mine">${cards || `<div class="mc w"><div class="none">이 이름으로 배정된 당직이 없어요.</div></div>`}</div>${mySwaps()}`}`;
 }
 $("hero").addEventListener("submit", e => {
   if (e.target.id !== "lf") return; e.preventDefault();
   const v = $("ln").value.replace(/\s+/g, "").replace(/(기자|님|선배|부장|차장|국장)$/, "");
   if (!v) { $("le").innerHTML = `<div class="err">이름을 입력해 주세요.</div>`; $("ln").focus(); return; }
   if (v !== "관리자" && !members().includes(v)) { $("le").innerHTML = `<div class="err">등록된 이름이 아니에요. 띄어쓰기 없이 성함을 정확히 입력해 주세요.</div>`; $("ln").select(); return; }
-  me = v; ls.set("duty.me", v); renderAll(); window.scrollTo({ top: 0 });
+  me = v; ss.set("duty.me", v);
+  if (v === "관리자") { $("admAll").open = true;
+    // 설정담당자 구글 로그인이 아직 없으면 바로 로그인 창을 띄움(이미 로그인돼 있으면 그대로)
+    if (fb && authReady && !admin) admLogin(); }
+  renderAll(); window.scrollTo({ top: 0 });
 });
 $("hero").addEventListener("click", e => {
-  if (e.target.closest("#out")) { me = ""; ls.del("duty.me"); stopSwap(); renderAll(); return; }
+  if (e.target.closest("#out")) { me = ""; ss.del("duty.me"); stopSwap(); renderAll(); return; }
   if (e.target.closest("#swapTop")) { startSwap(); return; }
   const b = e.target.closest("[data-cancel]"); if (b) removeSelf(b.dataset.cancel);
 });
@@ -710,16 +725,29 @@ $("rs").onclick = () => { if (Date.now() - resetArm > 4000) { resetArm = Date.no
   cfg = JSON.parse(JSON.stringify(DEFAULT)); save("처음 설정으로 되돌렸어요"); };
 
 /* ---------- storage ---------- */
-let fb = null, admin = null, dbErr = "";
+let fb = null, admin = null, adminOK = false, authReady = false, dbErr = "";
+// 수정 권한: 공유 저장(Firebase)이면 설정담당자 구글 로그인이 확인된 경우만, 그 외에는 ‘관리자’로 들어온 경우
+const canEdit = () => fb ? !!(admin && adminOK) : me === "관리자";
+function admLogin() { fb.auth().signInWithPopup(new fb.auth.GoogleAuthProvider()).catch(err => {
+  if (!/popup-closed|cancelled-popup/.test(err.code || "")) toast("로그인하지 못했어요: " + (err.code || "")); }); }
+function renderLock() {
+  const ok = canEdit(); $("admF").disabled = !ok; $("admLock").hidden = ok;
+  if (ok) return;
+  const checking = fb && admin && !adminOK;
+  $("admLock").innerHTML = checking ? "설정담당자 계정인지 확인하고 있어요…"
+    : `보기 전용이에요. 설정은 설정담당자만 바꿀 수 있어요.<small>${fb ? "설정담당자는 위의 ‘설정담당자 로그인’ 버튼으로 로그인하면 바로 수정할 수 있어요." : "‘관리자’로 들어오면 수정할 수 있어요."}</small>`;
+}
 function storeStatus(t) {
   $("store").textContent = dbErr ? "공유 저장 연결 실패: " + dbErr : db ? "공유 저장 사용 중" : "이 브라우저에만 저장";
-  $("adm").innerHTML = fb ? (admin ? `<button id="admOut">${esc(admin.email)} · 관리자 로그아웃</button>` : `<button id="admIn">관리자 로그인</button>`) : "";
+  $("adm").innerHTML = fb ? (admin ? `<button id="admOut">${esc(admin.email)} · 설정담당자 로그아웃</button>` : `<button class="prim" id="admIn">설정담당자 로그인</button>`) : "";
+  renderLock();
   $("storeNote").textContent = db
     ? "변경 내용은 이 페이지를 여는 모든 사람에게 바로 반영됩니다."
     : "지금은 공유 저장소에 연결되지 않아 변경 내용이 이 브라우저에만 남습니다. 다른 사람에게도 반영하려면 ‘설정 복사’로 백업한 뒤 공유 저장이 되는 화면에서 불러오세요.";
 }
 async function save(msg) {
-  ls.set("duty.config", JSON.stringify(cfg)); renderAll(); toast(msg);
+  if (!canEdit()) { cfg = JSON.parse(cfgOK); renderAll(); toast("설정은 설정담당자만 바꿀 수 있어요"); return; }
+  cfgOK = JSON.stringify(cfg); ls.set("duty.config", cfgOK); renderAll(); toast(msg);
   if (db) { try { await db.doc("config/main").set({ json: JSON.stringify(cfg), at: Date.now() }); }
     catch(e) { toast(fb && !admin ? "설정 변경은 관리자 로그인 후에 할 수 있어요" : "공유 저장 실패: 수정 권한이 없을 수 있어요"); } }
 }
@@ -736,10 +764,12 @@ $("vList").onclick = () => { view.mode = "list"; ls.set("duty.view", "list"); re
 $("vCal").onclick = () => { view.mode = "cal"; ls.set("duty.view", "cal"); renderMonth(); };
 renderAll();
 
+for (const t of ["click", "change", "keydown"]) $("admF").addEventListener(t, e => {
+  if (canEdit() || e.target.closest("summary")) return; e.stopPropagation(); e.preventDefault(); }, true);
 $("adm").addEventListener("click", async e => {
   if (!fb) return;
   try {
-    if (e.target.id === "admIn") await fb.auth().signInWithPopup(new fb.auth.GoogleAuthProvider());
+    if (e.target.id === "admIn") admLogin();
     if (e.target.id === "admOut") await fb.auth().signOut();
   } catch(err) { toast("로그인하지 못했어요: " + (err.code || "")); }
 });
@@ -753,7 +783,14 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
       await loadJs(v + "firebase-app-compat.js");
       await Promise.all([loadJs(v + "firebase-firestore-compat.js"), loadJs(v + "firebase-auth-compat.js")]);
       fb = window.firebase; fb.initializeApp(window.TBC_FIREBASE); d = fb.firestore();
-      fb.auth().onAuthStateChanged(u => { admin = u; storeStatus(); });
+      fb.auth().onAuthStateChanged(async u => {
+        admin = u; adminOK = false; authReady = true; storeStatus(); renderAll();
+        if (!u) return;
+        // 설정담당자인지 확인: 규칙상 설정담당자만 쓸 수 있는 곳에 확인 시각만 기록해 봄(설정 내용은 그대로)
+        try { await d.doc("config/main").set({ checkedAt: Date.now() }, { merge: true }); if (admin === u) adminOK = true; }
+        catch (err) { if (admin === u && (err && err.code) === "permission-denied") { toast("설정담당자 계정이 아니에요. 보기만 할 수 있어요"); fb.auth().signOut(); } }
+        storeStatus(); renderAll();
+      });
     }
     if (!d) return; db = d; storeStatus();
     d.collection("ov").onSnapshot(qs => {
@@ -761,8 +798,9 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
       dbErr = ""; renderAll();
     }, err => { dbErr = (err && err.code) === "permission-denied" ? "Firestore 규칙을 확인해 주세요" : (err && err.code) || "알 수 없는 오류"; storeStatus(); });
     d.doc("config/main").onSnapshot(snap => {
-      if (!snap.exists) return;
-      try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = c; ls.set("duty.config", snap.data().json); renderAll(); } } catch(e) {}
+      // 공유 설정이 아직 없으면 모두 같은 기본 설정을 봄(이 브라우저에만 남은 옛 설정은 쓰지 않음)
+      if (!snap.exists || !snap.data().json) { const def = fix(JSON.stringify(DEFAULT)); if (cfgOK !== def) { cfg = JSON.parse(def); cfgOK = def; ls.del("duty.config"); renderAll(); } return; }
+      try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = c; cfgOK = snap.data().json; ls.set("duty.config", cfgOK); renderAll(); } } catch(e) {}
     }, () => {});
   } catch(e) {}
 })();
