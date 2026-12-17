@@ -313,7 +313,7 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
       </div></details>
 
       <details class="box"><summary>공휴일 관리</summary><div>
-        <p class="note">공휴일은 휴일당직·휴일편집당직 순번이 돌아갑니다. 평일 공휴일에도 평일당직은 그대로 돌아갑니다(12/25, 1/1 표 기준). 대체공휴일을 당직표에서 휴일로 칠지 확인해 조정하세요.</p>
+        <p class="note">공휴일에는 휴일당직이 돌고, 휴일편집당직은 평일 공휴일이면 ‘평일 공휴일’ 순번으로 하루씩, 토·일이면 주말 당번이 섭니다. 평일 공휴일에도 평일당직은 그대로 돌아갑니다(12/25, 1/1 표 기준). 대체공휴일을 당직표에서 휴일로 칠지 확인해 조정하세요.</p>
         <div class="row">
           <label>날짜<input type="date" id="hD"></label>
           <label>이름<input id="hN" placeholder="예: 대체공휴일"></label>
@@ -357,7 +357,9 @@ const DEFAULT = {
     h: { label: "휴일당직", versions: [{ from: "2026-10-26", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","정성욱","남효주","박가영"], start: "이종웅" },
       // 2027-01-01부터 정성욱 제외(임금피크)
       { from: "2027-01-01", order: ["이종웅","서은진","양병운","박동주","김낙성","안상혁","김용우","남효주","박가영"], start: "박가영" }] },
-    e: { label: "휴일편집당직", versions: [{ from: "2026-10-26", order: ["박철희","권준범","김소연","이지원","박지영"], start: "박철희" }] }
+    e: { label: "휴일편집당직", versions: [{ from: "2026-10-26", order: ["박철희","권준범","김소연","이지원","박지영"], start: "박철희" }] },
+    // 휴일편집당직은 토·일(한 사람이 이틀)과 평일 공휴일(하루씩)이 따로 돎. 게시표: 12/25 이지원, 1/1 박철희
+    eh: { label: "휴일편집당직(공휴일)", versions: [{ from: "2026-10-26", order: ["이지원","박철희","권준범","김소연","박지영"], start: "이지원" }] }
   },
   holidays: {
     "2026-12-25":"성탄절","2027-01-01":"신정","2027-02-05":"설날 연휴","2027-02-06":"설날","2027-02-07":"설날 연휴","2027-02-08":"대체공휴일(설날)",
@@ -373,10 +375,13 @@ const DEFAULT = {
     {d:"2026-11-07",r:"h",n:"박가영"},{d:"2026-11-08",r:"h",n:"양병운"},{d:"2026-11-14",r:"h",n:"안상혁"},{d:"2026-11-15",r:"h",n:"이종웅"},
     {d:"2026-11-29",r:"h",n:"김낙성"},{d:"2026-12-05",r:"h",n:"박동주"},{d:"2026-12-12",r:"h",n:"박동주"},{d:"2026-12-13",r:"h",n:"양병운"},
     {d:"2026-12-19",r:"h",n:"안상혁"},{d:"2026-12-20",r:"h",n:"김낙성"},
-    {d:"2026-11-21",r:"e",n:"김소연"},{d:"2026-12-05",r:"e",n:"김소연"},{d:"2027-01-01",r:"e",n:"김소연",o:"박철희"}
+    {d:"2026-11-21",r:"e",n:"김소연"},{d:"2026-12-05",r:"e",n:"김소연"},{d:"2027-01-01",r:"e",n:"김소연"}
   ]
 };
-const R = ["w","h","e"], SHOW = ["h","w","e"], RL = {w:"평일당직",h:"휴일당직",e:"휴일편집당직"};
+const R = ["w","h","e"], SHOW = ["h","w","e"], RL = {w:"평일당직",h:"휴일당직",e:"휴일편집당직",eh:"휴일편집당직(공휴일)"};
+const ROTS = ["w","h","e","eh"]; // 계산용 순번(eh: 평일 공휴일 편집 순번, 화면에는 휴일편집당직으로 표시)
+// 예전에 저장된 설정에 공휴일 편집 순번이 없으면 기본값을 넣음
+const normCfg = c => { if (c && c.rot && !c.rot.eh) c.rot.eh = JSON.parse(JSON.stringify(DEFAULT.rot.eh)); return c; };
 const DOW = ["일","월","화","수","목","금","토"];
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -394,7 +399,7 @@ let cfg = JSON.parse(JSON.stringify(DEFAULT));
 try { const s = ls.get("duty.config"); if (s) cfg = JSON.parse(s); } catch(e) {}
 const RENAME = { "양명운": "양병운" };
 const fix = t => Object.entries(RENAME).reduce((x, [o, n]) => x.split(o).join(n), t);
-cfg = JSON.parse(fix(JSON.stringify(cfg)));
+cfg = normCfg(JSON.parse(fix(JSON.stringify(cfg))));
 // 한 번 입력한 이름은 이 기기에 기억(로그아웃하면 지움)
 let db = null, me = fix(ls.get("duty.me") || ss.get("duty.me") || "");
 let cfgOK = JSON.stringify(cfg);
@@ -409,24 +414,28 @@ document.querySelector(".fs").addEventListener("click", e => { const b = e.targe
 
 /* ---------- schedule engine ---------- */
 const isHol = (c, d) => d.getDay() === 0 || d.getDay() === 6 || !!c.holidays[key(d)];
-function activeV(c, r, k) { let v = null; for (const x of c.rot[r].versions) if (x.from <= k && (!v || x.from >= v.from)) v = x; return v; }
+function activeV(c, r, k) { if (!c.rot[r]) return null; let v = null; for (const x of c.rot[r].versions) if (x.from <= k && (!v || x.from >= v.from)) v = x; return v; }
 // returns Map key -> {w,h,e base names}; and state just before `stopAt` if given
 function build(c, endKey, stopAt) {
   const out = new Map(), st = {}, cur = {};
-  let d = parse(c.start), prevHol = false, eName = null;
+  let d = parse(c.start), wkName = null;
   for (;;) {
     const k = key(d);
     if (stopAt && k >= stopAt) break;
     if (k > endKey) break;
-    for (const r of R) {
+    for (const r of ROTS) {
       const v = activeV(c, r, k);
       if (v !== cur[r]) { cur[r] = v; st[r] = v ? Math.max(0, v.order.indexOf(v.start)) : 0; }
     }
     const hol = isHol(c, d), dow = d.getDay(), row = { hol };
     const take = r => { const v = cur[r]; if (!v || !v.order.length) return null; const n = v.order[st[r] % v.order.length]; st[r] = (st[r] + 1) % v.order.length; return n; };
     if (dow >= 1 && dow <= 5 && (c.weekdayOnHolidays || !c.holidays[k])) row.w = take("w");
-    if (hol) { row.h = take("h"); if (!prevHol) eName = take("e"); row.e = eName; }
-    prevHol = hol;
+    if (hol) { row.h = take("h");
+      // 휴일편집당직: 평일 공휴일은 공휴일 순번으로 하루씩, 토·일은 주말 순번 한 사람이 이틀(토·일 공휴일 포함)
+      if (dow >= 1 && dow <= 5) row.e = take(c.rot.eh ? "eh" : "e");
+      else { if (dow === 6 || !wkName) wkName = take("e"); row.e = wkName; }
+    }
+    if (dow === 0) wkName = null;
     out.set(k, row);
     d = addD(d, 1);
   }
@@ -447,8 +456,8 @@ function cell(k, r) { // {n, base, swapped}
   const o = OV.get(k + r); if (!o) return { n: base, base };
   return { n: o.n, base: o.o || base, swapped: (o.o || base) !== o.n };
 }
-function members() { const s = new Set(); for (const r of R) for (const v of cfg.rot[r].versions) v.order.forEach(n => s.add(n)); for (const o of cfg.ov) s.add(o.n); return [...s].sort((a,b)=>a.localeCompare(b,"ko")); }
-function currentMembers() { const s = new Set(); for (const r of R) { const v = activeV(cfg, r, today) || cfg.rot[r].versions[0]; const last = cfg.rot[r].versions.slice().sort((a,b)=>a.from<b.from?-1:1).pop(); [...v.order, ...last.order].forEach(n => s.add(n)); } return s; }
+function members() { const s = new Set(); for (const r of ROTS) if (cfg.rot[r]) for (const v of cfg.rot[r].versions) v.order.forEach(n => s.add(n)); for (const o of cfg.ov) s.add(o.n); return [...s].sort((a,b)=>a.localeCompare(b,"ko")); }
+function currentMembers() { const s = new Set(); for (const r of ROTS) { if (!cfg.rot[r]) continue; const v = activeV(cfg, r, today) || cfg.rot[r].versions[0]; const last = cfg.rot[r].versions.slice().sort((a,b)=>a.from<b.from?-1:1).pop(); [...v.order, ...last.order].forEach(n => s.add(n)); } return s; }
 function upcoming(name, r, n) { const res = []; for (const [k] of S) { if (k < today) continue; const c = cell(k, r); if (c && c.n === name) { res.push(k); if (res.length >= n) break; } } return res; }
 const dday = k => { const n = Math.round((parse(k) - parse(today)) / 864e5); return n === 0 ? "오늘" : n === 1 ? "내일" : n + "일 후"; };
 
@@ -637,9 +646,12 @@ function renderMonth() {
 }
 
 /* ---------- admin ---------- */
+const ADM = { w: "평일당직", h: "휴일당직", e: "휴일편집당직 · 주말", eh: "휴일편집당직 · 평일 공휴일" };
+const ADMNOTE = { e: "토·일은 당번 한 사람이 이틀을 섭니다(토·일에 걸린 공휴일 포함).",
+  eh: "평일에 낀 공휴일은 이 순번으로 하루씩 섭니다. 사람이 바뀌면 주말·평일 공휴일 두 칸을 함께 고쳐 주세요." };
 const draft = {};
 function renderRots() {
-  $("rots").innerHTML = R.map(r => {
+  $("rots").innerHTML = ROTS.filter(r => cfg.rot[r]).map(r => {
     const vs = cfg.rot[r].versions.slice().sort((a,b) => a.from < b.from ? -1 : 1), lastV = vs[vs.length - 1];
     const dr = draft[r] || (draft[r] = { order: lastV.order.slice(), from: key(addD(new Date(), 1)) });
     const added = dr.order.filter(n => !lastV.order.includes(n)), removed = lastV.order.filter(n => !dr.order.includes(n));
@@ -652,7 +664,7 @@ function renderRots() {
       const what = [added.length ? `<b>${added.map(esc).join(", ")}</b> 넣기` : "", removed.length ? `<b>${removed.map(esc).join(", ")}</b> 빼기` : "",
         !added.length && !removed.length ? "순서 변경" : ""].filter(Boolean).join(" · ");
       preview = `<p class="chg">${fmt(dr.from)}부터 ${what}<br>그날부터 첫 순번: <b>${esc(st || "-")}</b> · ‘변경 적용’을 눌러야 저장돼요</p>`; }
-    return `<div class="rot"><h3 style="color:var(--${r})">${RL[r]} <span class="muted" style="font-size:14px">${dr.order.length}명</span></h3>
+    return `<div class="rot"><h3 style="color:var(--${r === "eh" ? "e" : r})">${ADM[r]} <span class="muted" style="font-size:14px">${dr.order.length}명</span></h3>${ADMNOTE[r] ? `<p class="note" style="margin:0 0 6px">${ADMNOTE[r]}</p>` : ""}
       <ol>${list}</ol>
       <div class="row io"><span class="lb">넣기</span><input data-add="${r}" list="names" placeholder="새 인원 이름" aria-label="${RL[r]}에 넣을 사람"><button data-a="add" data-r="${r}">넣기</button></div>
       <div class="row io"><span class="lb">빼기</span><select data-rmsel="${r}" aria-label="${RL[r]}에서 뺄 사람"><option value="">뺄 사람 선택</option>${dr.order.map(n => `<option>${esc(n)}</option>`).join("")}</select><button data-a="rmsel" data-r="${r}">빼기</button></div>
@@ -774,7 +786,7 @@ $("olist").onclick = e => { const b = e.target.closest("button"); if (!b) return
 $("hlist").onclick = e => { const b = e.target.closest("button"); if (!b) return; delete cfg.holidays[b.dataset.h]; save("공휴일을 삭제했어요"); };
 $("hGo").onclick = () => { const d = $("hD").value, n = $("hN").value.trim() || "공휴일"; if (!d) return; cfg.holidays[d] = n; save(`${fmt(d)} ${n} 추가`); };
 $("cp").onclick = async () => { const t = JSON.stringify(cfg, null, 1); $("ta").value = t; try { await navigator.clipboard.writeText(t); toast("설정을 복사했어요"); } catch(e) { $("ta").select(); toast("아래 내용을 직접 복사해 주세요"); } };
-$("ld").onclick = () => { try { const c = JSON.parse($("ta").value); if (!c.rot || !c.holidays || !c.ov) throw 0; cfg = c; save("설정을 불러왔어요"); } catch(e) { toast("올바른 설정이 아니에요"); } };
+$("ld").onclick = () => { try { const c = JSON.parse($("ta").value); if (!c.rot || !c.holidays || !c.ov) throw 0; cfg = normCfg(c); save("설정을 불러왔어요"); } catch(e) { toast("올바른 설정이 아니에요"); } };
 let resetArm = 0;
 $("rs").onclick = () => { if (Date.now() - resetArm > 4000) { resetArm = Date.now(); toast("한 번 더 누르면 처음 설정으로 되돌려요"); return; }
   cfg = JSON.parse(JSON.stringify(DEFAULT)); save("처음 설정으로 되돌렸어요"); };
@@ -858,7 +870,7 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
     d.doc("config/main").onSnapshot(snap => {
       // 공유 설정이 아직 없으면 모두 같은 기본 설정을 봄(이 브라우저에만 남은 옛 설정은 쓰지 않음)
       if (!snap.exists || !snap.data().json) { const def = fix(JSON.stringify(DEFAULT)); if (cfgOK !== def) { cfg = JSON.parse(def); cfgOK = def; ls.del("duty.config"); renderAll(); } return; }
-      try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = c; cfgOK = snap.data().json; ls.set("duty.config", cfgOK); renderAll(); } } catch(e) {}
+      try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = normCfg(c); cfgOK = snap.data().json; ls.set("duty.config", cfgOK); renderAll(); } } catch(e) {}
     }, () => {});
   } catch(e) { dbErr = "연결하지 못했어요. 새로고침해 주세요"; storeStatus(); }
 })();
