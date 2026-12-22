@@ -536,7 +536,7 @@ function renderToday() {
   const card = (r, sub) => { const c = cell(today, r); if (!c) return "";
     return `<div class="tc ${r}"><div class="k">${RL[r]}</div><div class="nm">${esc(c.n)}${ROLE(c.n) ? ` <span class="rl">${esc(ROLE(c.n))}</span>` : ""}</div>${sub || c.swapped ? `<small>${[sub, c.swapped ? `${esc(c.n)} ← ${esc(c.base)}` : ""].filter(Boolean).join(" · ")}</small>` : ""}</div>`; };
   const tr = S.get(today) || {};
-  $("today").innerHTML = (tr.hol ? card("h", "휴일 주간") : "") + card("w", "오늘 9시 ~ 내일 조근") + (tr.hol ? card("e", "") : "");
+  $("today").innerHTML = (tr.hol ? card("h", "휴일 주간") : "") + card("w", "") + (tr.hol ? card("e", "") : "");
   let w = "";
   for (let i = 1; i <= 7; i++) { const d = addD(t, i), k = key(d), row = S.get(k) || {};
     w += `<div class="day${row.hol ? " hol" : ""}"><div class="dt">${i === 1 ? "내일 (" + DOW[d.getDay()] + ")" : fmt(k)}${cfg.holidays[k] ? ` <span class="hn">${esc(cfg.holidays[k])}</span>` : ""}</div>${SHOW.map(r => chip(r, cell(k, r))).join("")}</div>`; }
