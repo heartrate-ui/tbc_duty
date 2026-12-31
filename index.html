@@ -350,6 +350,11 @@ footer{padding:24px 0 40px;font-size:16px;color:var(--sub)}
 {
 const DEFAULT = {
   v: 1,
+  // 기본 설정 판 번호. 코드에서 순번·공휴일 등을 고치면 이 값을 올릴 것(예: "2027-01-15").
+  // 공유 설정(Firebase config/main)보다 새 판이면 모두 이 기본 설정을 보고, 설정담당자가 로그인한 화면이 열릴 때
+  // 공유 설정에 자동으로 올라가 같은 설정을 읽는 다른 화면(보도국 통합 당직표 등)도 따라감.
+  // 고치기 전에 관리자 메뉴에서 바꾼 내용이 공유 설정에 있으면 먼저 여기에 옮겨 둘 것(덮어쓰면 이전 값은 config/main의 prev에 남음).
+  rev: "2026-12-31",
   start: "2026-10-26",
   weekdayOnHolidays: true,
   rot: {
@@ -399,7 +404,8 @@ const ls = { get(k){ try { return localStorage.getItem(k); } catch(e) { return n
 const toast = t => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 3500); };
 
 let cfg = JSON.parse(JSON.stringify(DEFAULT));
-try { const s = ls.get("duty.config"); if (s) cfg = JSON.parse(s); } catch(e) {}
+const newer = c => (c && c.rev || "") >= DEFAULT.rev; // 공유·저장된 설정이 코드의 기본 설정 판 이상인지
+try { const s = ls.get("duty.config"); if (s) { const c = JSON.parse(s); if (newer(c)) cfg = c; } } catch(e) {}
 const RENAME = { "양명운": "양병운" };
 const fix = t => Object.entries(RENAME).reduce((x, [o, n]) => x.split(o).join(n), t);
 cfg = normCfg(JSON.parse(fix(JSON.stringify(cfg))));
@@ -789,7 +795,7 @@ $("olist").onclick = e => { const b = e.target.closest("button"); if (!b) return
 $("hlist").onclick = e => { const b = e.target.closest("button"); if (!b) return; delete cfg.holidays[b.dataset.h]; save("공휴일을 삭제했어요"); };
 $("hGo").onclick = () => { const d = $("hD").value, n = $("hN").value.trim() || "공휴일"; if (!d) return; cfg.holidays[d] = n; save(`${fmt(d)} ${n} 추가`); };
 $("cp").onclick = async () => { const t = JSON.stringify(cfg, null, 1); $("ta").value = t; try { await navigator.clipboard.writeText(t); toast("설정을 복사했어요"); } catch(e) { $("ta").select(); toast("아래 내용을 직접 복사해 주세요"); } };
-$("ld").onclick = () => { try { const c = JSON.parse($("ta").value); if (!c.rot || !c.holidays || !c.ov) throw 0; cfg = normCfg(c); save("설정을 불러왔어요"); } catch(e) { toast("올바른 설정이 아니에요"); } };
+$("ld").onclick = () => { try { const c = JSON.parse($("ta").value); if (!c.rot || !c.holidays || !c.ov) throw 0; if (!newer(c)) c.rev = DEFAULT.rev; cfg = normCfg(c); save("설정을 불러왔어요"); } catch(e) { toast("올바른 설정이 아니에요"); } };
 let resetArm = 0;
 $("rs").onclick = () => { if (Date.now() - resetArm > 4000) { resetArm = Date.now(); toast("한 번 더 누르면 처음 설정으로 되돌려요"); return; }
   cfg = JSON.parse(JSON.stringify(DEFAULT)); save("처음 설정으로 되돌렸어요"); };
@@ -817,6 +823,15 @@ function storeStatus(t) {
   $("storeNote").textContent = db
     ? "변경 내용은 이 페이지를 여는 모든 사람에게 바로 반영됩니다."
     : "지금은 공유 저장소에 연결되지 않아 변경 내용이 이 브라우저에만 남습니다. 다른 사람에게도 반영하려면 ‘설정 복사’로 백업한 뒤 공유 저장이 되는 화면에서 불러오세요.";
+}
+// 공유 설정이 없거나 코드의 기본 설정보다 옛 판이면, 설정담당자 화면에서 기본 설정을 공유 설정으로 올림
+let sharedRev = null, sharedRaw = null; // 받은 공유 설정의 판 번호와 내용(받기 전 null, 없으면 "")
+async function syncShared() {
+  if (!fb || !db || !canEdit() || sharedRev === null || sharedRev >= DEFAULT.rev) return;
+  const prev = sharedRaw || "", rev0 = sharedRev; sharedRev = DEFAULT.rev;
+  try { await db.doc("config/main").set({ json: fix(JSON.stringify(DEFAULT)), at: Date.now(), prev });
+    toast("공유 설정을 최신 순번으로 맞췄어요"); }
+  catch(e) { sharedRev = rev0; }
 }
 async function save(msg) {
   if (!canEdit()) { cfg = JSON.parse(cfgOK); renderAll(); toast("설정은 설정담당자만 바꿀 수 있어요"); return; }
@@ -860,7 +875,7 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
         admin = u; adminOK = false; authReady = true; storeStatus(); renderAll();
         if (!u) return;
         // 설정담당자인지 확인: 규칙상 설정담당자만 쓸 수 있는 곳에 확인 시각만 기록해 봄(설정 내용은 그대로)
-        try { await d.doc("config/main").set({ checkedAt: Date.now() }, { merge: true }); if (admin === u) adminOK = true; }
+        try { await d.doc("config/main").set({ checkedAt: Date.now() }, { merge: true }); if (admin === u) { adminOK = true; syncShared(); } }
         catch (err) { if (admin === u && (err && err.code) === "permission-denied") { toast("설정담당자 계정이 아니에요. 보기만 할 수 있어요"); fb.auth().signOut(); } }
         storeStatus(); renderAll();
       });
@@ -872,8 +887,13 @@ const loadJs = src => new Promise((ok, no) => { const s = document.createElement
     }, err => { dbErr = (err && err.code) === "permission-denied" ? "Firestore 규칙을 확인해 주세요" : (err && err.code) || "알 수 없는 오류"; storeStatus(); });
     d.doc("config/main").onSnapshot(snap => {
       // 공유 설정이 아직 없으면 모두 같은 기본 설정을 봄(이 브라우저에만 남은 옛 설정은 쓰지 않음)
-      if (!snap.exists || !snap.data().json) { const def = fix(JSON.stringify(DEFAULT)); if (cfgOK !== def) { cfg = JSON.parse(def); cfgOK = def; ls.del("duty.config"); renderAll(); } return; }
-      try { const c = JSON.parse(snap.data().json); if (c && c.rot) { cfg = normCfg(c); cfgOK = snap.data().json; ls.set("duty.config", cfgOK); renderAll(); } } catch(e) {}
+      // 공유 설정이 코드의 기본 설정보다 옛 판이어도 기본 설정을 봄(설정담당자 화면이 열리면 공유 설정도 새 판으로 바뀜)
+      const raw = snap.exists && snap.data().json; let c = null;
+      try { c = raw ? JSON.parse(raw) : null; } catch(e) {}
+      sharedRaw = raw || ""; sharedRev = c && c.rot ? (c.rev || "") : "";
+      if (!c || !c.rot || !newer(c)) { const def = fix(JSON.stringify(DEFAULT)); if (cfgOK !== def) { cfg = JSON.parse(def); cfgOK = def; ls.del("duty.config"); renderAll(); } }
+      else { cfg = normCfg(c); cfgOK = raw; ls.set("duty.config", cfgOK); renderAll(); }
+      syncShared();
     }, () => {});
   } catch(e) { dbErr = "연결하지 못했어요. 새로고침해 주세요"; storeStatus(); }
 })();
